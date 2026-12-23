@@ -1,15 +1,10 @@
 plugins {
-    id "fabric-loom" version "${loom_version}"
+    id "net.fabricmc.fabric-loom" version "${loom_version}"
     id "maven-publish"
 }
 
 version = "${project.mod_version}+mc${project.minecraft_version}"
 group = project.maven_group
-
-base {
-    archivesName = project.archives_base_name
-}
-
 
 repositories {
     // Add repositories to retrieve artifacts from in here.
@@ -22,10 +17,9 @@ repositories {
 dependencies {
     // To change the versions see the gradle.properties file
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings loom.officialMojangMappings()
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 }
 
 processResources {
@@ -42,19 +36,69 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach {
-    it.options.release = 21
+    it.options.release = 24
 }
 
 java {
+    // Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
+    // if it is present.
+    // If you remove this line, sources will not be generated.
     withSourcesJar()
 
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    sourceCompatibility = JavaVersion.VERSION_24
+    targetCompatibility = JavaVersion.VERSION_24
 }
 
+def buildInfoDir = layout.buildDirectory.dir("generated/buildinfo")
+
+def git = { String... args ->
+    try {
+        providers.exec { commandLine(["git", *args]) }.standardOutput.asText.get().trim()
+    } catch (Exception ignored) {
+        "unknown"
+    }
+}
+
+def generateBuildInfo = tasks.register("generateBuildInfo") {
+    def modVersion = project.mod_version
+    def buildInfoPackage = "${project.maven_group}.${project.archives_base_name.replace('-', '')}"
+
+    def branch = git("branch", "--show-current")
+    def commitHash = git("rev-parse", "--short", "HEAD")
+    def buildId = System.currentTimeMillis()
+
+    inputs.property("buildInfoPackage", buildInfoPackage)
+    inputs.property("modVersion", modVersion)
+    inputs.property("branch", branch)
+    inputs.property("commitHash", commitHash)
+    inputs.property("buildId", buildId)
+    outputs.dir(buildInfoDir)
+
+    doLast {
+        def file = buildInfoDir.get().file("${buildInfoPackage.replace('.', '/')}/BuildInfo.java").asFile
+
+        file.parentFile.mkdirs()
+        file.text = """\
+            package ${buildInfoPackage};
+
+            public class BuildInfo {
+                public static final String VERSION = "${modVersion}";
+                public static final String BRANCH = "${branch}";
+                public static final String COMMIT_HASH = "${commitHash}";
+                public static final String BUILD_ID = "${buildId}";
+            }
+        """.stripIndent()
+    }
+}
+
+sourceSets.main.java.srcDir(generateBuildInfo)
+
 jar {
+    def projectName = project.name
+    inputs.property "projectName", projectName
+
     from("LICENSE") {
-        rename { "${it}_${project.archives_base_name}" }
+        rename { "${it}_$projectName"}
     }
 }
 

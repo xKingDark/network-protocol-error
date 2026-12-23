@@ -1,8 +1,8 @@
 {
     "required": true,
     "minVersion": "0.8",
-    "package": "com.xkingdark.networkProtocolError",
-    "compatibilityLevel": "JAVA_21",
+    "package": "com.xkingdark.networkprotocolerror.core.mixin",
+    "compatibilityLevel": "JAVA_24",
     "client": [
         "NetworkProtocolError"
     ],

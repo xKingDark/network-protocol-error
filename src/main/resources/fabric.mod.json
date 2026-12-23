@@ -13,7 +13,7 @@
     "license": "MIT",
     "environment": "client",
     "entrypoints": {
-        "client": []
+        "client": [ "com.xkingdark.networkprotocolerror.Main" ]
     },
     "mixins": [
         "network-protocol-error.mixins.json"
